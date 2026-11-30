@@ -22,6 +22,7 @@ class Plant {
     required this.wateringIntervalDays,
     required Iterable<DateTime> wateringHistory,
     required this.color,
+    this.photo,
   }) : assert(wateringHistory.isNotEmpty),
        wateringHistory = List.unmodifiable(
          wateringHistory.map(DateUtils.dateOnly).toSet().toList()
@@ -36,6 +37,9 @@ class Plant {
   /// Dates seules (sans heure), sans doublon, la plus récente en premier.
   final List<DateTime> wateringHistory;
   final Color color;
+
+  /// Nom du fichier dans le dossier des photos (`PlantPhotos`).
+  final String? photo;
 
   DateTime get lastWatered => wateringHistory.first;
 
@@ -61,6 +65,7 @@ class Plant {
     int? wateringIntervalDays,
     Iterable<DateTime>? wateringHistory,
     Color? color,
+    ValueGetter<String?>? photo,
   }) => Plant(
     id: id,
     name: name ?? this.name,
@@ -68,6 +73,7 @@ class Plant {
     wateringIntervalDays: wateringIntervalDays ?? this.wateringIntervalDays,
     wateringHistory: wateringHistory ?? this.wateringHistory,
     color: color ?? this.color,
+    photo: photo != null ? photo() : this.photo,
   );
 
   Plant wateredOn(DateTime day) =>
@@ -80,6 +86,7 @@ class Plant {
     'wateringIntervalDays': wateringIntervalDays,
     'wateringHistory': [for (final d in wateringHistory) d.toIso8601String()],
     'color': color.toARGB32(),
+    'photo': ?photo,
   };
 
   factory Plant.fromJson(Map<String, dynamic> json) => Plant(
@@ -94,6 +101,7 @@ class Plant {
         ) ??
         [DateTime.parse(json['lastWatered'] as String)],
     color: Color(json['color'] as int),
+    photo: json['photo'] as String?,
   );
 }
 

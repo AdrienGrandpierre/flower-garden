@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/plant_photos.dart';
 import '../data/plant_repository.dart';
 import '../models/plant.dart';
 import '../services/watering_notifications.dart';
@@ -60,13 +61,18 @@ class _MainShellState extends State<MainShell> {
     if (i == -1) {
       plants.add(plant);
     } else {
+      // Photo remplacée ou retirée : l'ancien fichier ne sert plus.
+      final old = plants[i].photo;
+      if (old != null && old != plant.photo) PlantPhotos.delete(old);
       plants[i] = plant;
     }
     _update(plants);
   }
 
-  void _deletePlant(Plant plant) =>
-      _update(_plants!.where((p) => p.id != plant.id).toList());
+  void _deletePlant(Plant plant) {
+    if (plant.photo case final photo?) PlantPhotos.delete(photo);
+    _update(_plants!.where((p) => p.id != plant.id).toList());
+  }
 
   void _waterPlant(Plant plant) => _savePlant(plant.wateredOn(DateTime.now()));
 

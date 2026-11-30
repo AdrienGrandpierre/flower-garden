@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/plant_photos.dart';
 import '../../models/plant.dart';
 import '../../widgets/watering_badge.dart';
 import '../../widgets/watering_drop.dart';
@@ -62,17 +63,30 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 16),
         children: [
-          Center(
-            child: CircleAvatar(
-              radius: 40,
-              backgroundColor: _plant.color,
-              child: const Icon(
-                Icons.local_florist,
-                color: Colors.white,
-                size: 40,
+          if (_plant.photo case final photo?)
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.file(
+                  PlantPhotos.file(photo),
+                  width: 240,
+                  height: 240,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            )
+          else
+            Center(
+              child: CircleAvatar(
+                radius: 40,
+                backgroundColor: _plant.color,
+                child: const Icon(
+                  Icons.local_florist,
+                  color: Colors.white,
+                  size: 40,
+                ),
               ),
             ),
-          ),
           const SizedBox(height: 12),
           Text(
             _plant.name,
