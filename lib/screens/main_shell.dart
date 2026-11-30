@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/plant_repository.dart';
 import '../models/plant.dart';
+import '../services/watering_notifications.dart';
 import 'calendar/calendar_page.dart';
 import 'plants/plant_list_page.dart';
 
@@ -15,24 +16,42 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   final _repository = const PlantRepository();
+  final _notifications = WateringNotifications();
+  late final AppLifecycleListener _lifecycle;
   List<Plant>? _plants;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    // Un retour dans l'app compte comme une ouverture (relance à 30 jours).
+    _lifecycle = AppLifecycleListener(onResume: _reschedule);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final plants = await _repository.load();
     if (!mounted) return;
     setState(() => _plants = plants);
+    // À chaque lancement : prolonge la fenêtre des rappels planifiés.
+    _notifications.schedule(plants);
+  }
+
+  void _reschedule() {
+    final plants = _plants;
+    if (plants != null) _notifications.schedule(plants);
   }
 
   void _update(List<Plant> plants) {
     setState(() => _plants = plants);
     _repository.save(plants);
+    _notifications.schedule(plants);
   }
 
   void _savePlant(Plant plant) {

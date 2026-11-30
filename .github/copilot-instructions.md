@@ -14,8 +14,8 @@ App de rappel d'arrosage pour les plantes, avec notification sur le téléphone.
 
 ### État d'avancement
 
-- Fait : ajout / modification / suppression (glisser vers la gauche) des plantes, saisie manuelle de la fréquence, bouton « Arrosée aujourd'hui », historique des arrosages, sauvegarde locale, liste avec J-x, page perso, calendrier.
-- À faire : notifications planifiées (ex. `flutter_local_notifications` + `timezone`, config Android à prévoir), API de plantes.
+- Fait : ajout / modification / suppression (glisser vers la gauche) des plantes, saisie manuelle de la fréquence, bouton « Arrosée aujourd'hui », historique des arrosages, sauvegarde locale, liste avec J-x, page perso, calendrier, rappels par notification (Android, iOS, macOS).
+- À faire : API de plantes (piste : Perenual, gratuit 100 requêtes/jour, espèces 1–3000, champ `watering_general_benchmark`).
 
 ### UI
 
@@ -30,10 +30,20 @@ App de rappel d'arrosage pour les plantes, avec notification sur le téléphone.
 - Prochain arrosage = `lastWatered + wateringIntervalDays`.
 - Calendrier : jours `nextWatering + k × intervalle` (k ≥ 0), en supposant les arrosages faits à l'heure.
 
+## Rappels (`WateringNotifications`)
+
+- Une notification par jour à 9 h listant les plantes à arroser ce jour-là (mêmes jours que le calendrier), canal Android `watering`.
+- Relance « N'oublie pas tes plantes » 30 jours après la dernière ouverture (même heure), seulement si une plante est à arroser ce jour-là ou en retard.
+- Toucher une notification ouvre l'app (comportement par défaut du plugin).
+- `MainShell` replanifie tout (annulation puis recréation) au lancement, au retour au premier plan (`AppLifecycleListener`) et à chaque modification de la liste ; 30 notifications max (iOS en garde 64), sur 365 jours au plus.
+- Android, iOS, macOS uniquement (sans effet sur web, Windows, Linux) : tester sur un appareil ou émulateur Android.
+- Android : desugaring dans `android/app/build.gradle.kts`, receivers + `RECEIVE_BOOT_COMPLETED` dans le manifeste, icône `res/drawable/ic_notification.xml` (gardée en release par `res/raw/keep.xml`), mode inexact (pas de permission d'alarme exacte) ; permission de notification demandée au premier lancement (Android 13+).
+- iOS : délégué `UNUserNotificationCenter` dans `AppDelegate.swift`.
+
 ## Stack technique
 
 - Flutter (Dart SDK ^3.11.5, Material 3), locale `fr` via `flutter_localizations` (dates, calendrier, sélecteur de date)
-- Packages : `shared_preferences` (liste des plantes en JSON sous la clé `plants`)
+- Packages : `shared_preferences` (liste des plantes en JSON sous la clé `plants`), `flutter_local_notifications` (22.x : la 23 demande Flutter 3.44), `timezone` + `flutter_timezone` (fuseau local pour la planification)
 - Plateformes : Android, iOS, Web, Windows, Linux, macOS
 
 ## Architecture des fichiers
@@ -53,6 +63,8 @@ lib/
 │   │   └── plant_form_page.dart   # Formulaire ajout/modif (couleur : aperçu + roue en dialogue + aléatoire), renvoie la Plant via Navigator.pop
 │   └── calendar/
 │       └── calendar_page.dart     # Calendrier mensuel avec pastilles, swipe pour changer de mois
+├── services/
+│   └── watering_notifications.dart # Planifie les rappels d'arrosage (notifications locales)
 └── widgets/
     ├── color_wheel.dart           # Roue chromatique HSV (teinte = angle, saturation = rayon), sans package
     ├── plant_tile.dart            # Ligne de la liste avec badge J-x et bouton arroser
