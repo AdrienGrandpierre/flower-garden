@@ -91,7 +91,11 @@ class _MainShellState extends State<MainShell> {
                   onDelete: _deletePlant,
                   onWater: _waterPlant,
                 ),
-                CalendarPage(plants: plants, onSave: _savePlant),
+                CalendarPage(
+                  plants: plants,
+                  onSave: _savePlant,
+                  onDelete: _deletePlant,
+                ),
               ],
             ),
       bottomNavigationBar: NavigationBar(

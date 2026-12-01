@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/plant_photos.dart';
+import '../../theme.dart';
+import '../../widgets/leaf_background.dart';
 
 /// Appareil photo carré : l'aperçu et la photo gardent le centre de l'image.
 /// Renvoie la photo (JPEG) via `Navigator.pop`.
@@ -103,17 +105,25 @@ class _CameraPageState extends State<CameraPage> {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         child: AspectRatio(
           aspectRatio: 1,
-          child: FittedBox(
-            fit: BoxFit.cover,
-            // previewSize est donnée en paysage.
-            child: SizedBox(
-              width: size.height,
-              height: size.width,
-              child: CameraPreview(controller),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              FittedBox(
+                fit: BoxFit.cover,
+                // previewSize est donnée en paysage.
+                child: SizedBox(
+                  width: size.height,
+                  height: size.width,
+                  child: CameraPreview(controller),
+                ),
+              ),
+              const IgnorePointer(
+                child: CustomPaint(painter: _ViewfinderCorners()),
+              ),
+            ],
           ),
         ),
       ),
@@ -124,25 +134,94 @@ class _CameraPageState extends State<CameraPage> {
   Widget build(BuildContext context) {
     final ready =
         _controller?.value.isInitialized == true && !_busy && !_failed;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Prendre une photo')),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(child: Center(child: _preview())),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: IconButton.filled(
-                iconSize: 36,
-                padding: const EdgeInsets.all(20),
-                tooltip: 'Prendre la photo',
-                onPressed: ready ? _takePicture : null,
-                icon: const Icon(Icons.photo_camera),
+    return LeafBackground(
+      corners: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('Prendre une photo')),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: Center(child: _preview())),
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: _ShutterButton(onPressed: ready ? _takePicture : null),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Bouton de déclenchement : disque vert forêt dans un anneau.
+class _ShutterButton extends StatelessWidget {
+  const _ShutterButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Prendre la photo',
+      child: Opacity(
+        opacity: onPressed == null ? 0.4 : 1,
+        child: GestureDetector(
+          onTap: onPressed,
+          child: Container(
+            width: 80,
+            height: 80,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.forest, width: 3),
+            ),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.forest,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Quatre coins blancs qui cadrent la zone photographiée.
+class _ViewfinderCorners extends CustomPainter {
+  const _ViewfinderCorners();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 16.0;
+    const arm = 28.0;
+    final paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final rect = Offset.zero & size;
+    final box = rect.deflate(inset);
+    for (final (corner, dx, dy) in [
+      (box.topLeft, 1.0, 1.0),
+      (box.topRight, -1.0, 1.0),
+      (box.bottomLeft, 1.0, -1.0),
+      (box.bottomRight, -1.0, -1.0),
+    ]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(corner.dx + dx * arm, corner.dy)
+          ..lineTo(corner.dx, corner.dy)
+          ..lineTo(corner.dx, corner.dy + dy * arm),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ViewfinderCorners oldDelegate) => false;
 }

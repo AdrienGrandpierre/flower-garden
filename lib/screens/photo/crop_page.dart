@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/plant_photos.dart';
+import '../../widgets/leaf_background.dart';
 
 /// Recadrage carré d'une photo : l'image entière reste visible, voilée hors du
 /// carré gardé (pincer pour zoomer, glisser pour déplacer).
@@ -107,27 +108,34 @@ class _CropPageState extends State<CropPage> {
     _origin = size.center(Offset.zero);
     final scale = _base * _zoom;
     final side = _base * _minSide;
-    final colors = Theme.of(context).colorScheme;
+    final imageRect = Rect.fromLTWH(
+      _origin.dx - _center.dx * scale,
+      _origin.dy - _center.dy * scale,
+      image.width * scale,
+      image.height * scale,
+    );
+    // L'image reste dans la zone visible, coins arrondis.
+    final visible = imageRect.intersect((Offset.zero & size).deflate(16));
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onScaleStart: _onScaleStart,
       onScaleUpdate: _onScaleUpdate,
-      child: CustomPaint(
-        foregroundPainter: _CropMask(
-          square: Rect.fromCenter(center: _origin, width: side, height: side),
-          veil: colors.surface.withValues(alpha: 0.6),
-          border: colors.primary,
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              left: _origin.dx - _center.dx * scale,
-              top: _origin.dy - _center.dy * scale,
-              width: image.width * scale,
-              height: image.height * scale,
-              child: RawImage(image: image, fit: BoxFit.fill),
-            ),
-          ],
+      child: ClipRRect(
+        clipper: _RoundedRectClipper(visible),
+        child: CustomPaint(
+          foregroundPainter: _CropMask(
+            square: Rect.fromCenter(center: _origin, width: side, height: side),
+            veil: Colors.black.withValues(alpha: 0.55),
+            border: const Color(0xFFC8E6A8),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fromRect(
+                rect: imageRect,
+                child: RawImage(image: image, fit: BoxFit.fill),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -136,25 +144,42 @@ class _CropPageState extends State<CropPage> {
   @override
   Widget build(BuildContext context) {
     final image = _image;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Recadrer la photo')),
-      body: image == null || _saving
-          ? const Center(child: CircularProgressIndicator())
-          : LayoutBuilder(
-              builder: (context, constraints) =>
-                  _editor(image, constraints.biggest),
+    return LeafBackground(
+      corners: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('Recadrer la photo')),
+        body: image == null || _saving
+            ? const Center(child: CircularProgressIndicator())
+            : LayoutBuilder(
+                builder: (context, constraints) =>
+                    _editor(image, constraints.biggest),
+              ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton(
+              onPressed: image == null || _saving ? null : () => _crop(image),
+              child: const Text('Valider'),
             ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: image == null || _saving ? null : () => _crop(image),
-            child: const Text('Valider'),
           ),
         ),
       ),
     );
   }
+}
+
+class _RoundedRectClipper extends CustomClipper<RRect> {
+  const _RoundedRectClipper(this.rect);
+
+  final Rect rect;
+
+  @override
+  RRect getClip(Size size) =>
+      RRect.fromRectAndRadius(rect, const Radius.circular(24));
+
+  @override
+  bool shouldReclip(_RoundedRectClipper oldClipper) => rect != oldClipper.rect;
 }
 
 /// Voile sur l'image hors du carré gardé, et contour du carré.

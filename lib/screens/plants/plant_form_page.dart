@@ -6,7 +6,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../data/plant_photos.dart';
 import '../../models/plant.dart';
+import '../../theme.dart';
 import '../../widgets/color_wheel.dart';
+import '../../widgets/leaf_background.dart';
+import '../../widgets/plant_image.dart';
 import '../photo/camera_page.dart';
 import '../photo/crop_page.dart';
 
@@ -26,7 +29,7 @@ class _PlantFormPageState extends State<PlantFormPage> {
   late final _name = TextEditingController(text: widget.plant?.name);
   late final _species = TextEditingController(text: widget.plant?.species);
   late final _interval = TextEditingController(
-    text: widget.plant?.wateringIntervalDays.toString(),
+    text: '${widget.plant?.wateringIntervalDays ?? 7}',
   );
   late DateTime _lastWatered =
       widget.plant?.lastWatered ?? DateUtils.dateOnly(DateTime.now());
@@ -123,6 +126,16 @@ class _PlantFormPageState extends State<PlantFormPage> {
       }
       return null;
     }
+  }
+
+  int? get _intervalDays {
+    final days = int.tryParse(_interval.text);
+    return days != null && days >= 1 ? days : null;
+  }
+
+  void _stepInterval(int delta) {
+    final days = ((_intervalDays ?? 1) + delta).clamp(1, 999);
+    setState(() => _interval.text = '$days');
   }
 
   Future<void> _pickDate() async {
@@ -226,106 +239,226 @@ class _PlantFormPageState extends State<PlantFormPage> {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final isNew = widget.plant == null;
+    final days = _intervalDays;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.plant == null ? 'Nouvelle plante' : 'Modifier la plante',
+    return LeafBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: Text(isNew ? 'Nouvelle plante' : 'Modifier la plante'),
         ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (PlantPhotos.supported) ...[
-              _PhotoFrame(image: _photoImage, onTap: _pickPhoto),
-              const SizedBox(height: 16),
-            ],
-            TextFormField(
-              controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Nom',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.sentences,
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Indique un nom'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _species,
-              decoration: const InputDecoration(
-                labelText: 'Espèce (optionnel)',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _interval,
-              decoration: const InputDecoration(
-                labelText: "Fréquence d'arrosage",
-                suffixText: 'jours',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (value) {
-                final days = int.tryParse(value ?? '');
-                return days == null || days < 1 ? 'Au moins 1 jour' : null;
-              },
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.water_drop_outlined),
-              title: const Text('Dernier arrosage'),
-              subtitle: Text(localizations.formatFullDate(_lastWatered)),
-              trailing: const Icon(Icons.edit_calendar),
-              onTap: _pickDate,
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _color,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outline,
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              if (PlantPhotos.supported) ...[
+                _PhotoFrame(image: _photoImage, onTap: _pickPhoto),
+                const SizedBox(height: 8),
+                Text(
+                  _photoImage == null
+                      ? 'Ajouter une photo'
+                      : 'Changer la photo',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.forest,
                   ),
                 ),
+                const SizedBox(height: 20),
+              ],
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Nom de la plante *',
+                  prefixIcon: Icon(Icons.eco_outlined),
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Indiquez un nom'
+                    : null,
               ),
-              title: const Text('Couleur'),
-              onTap: _pickColor,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Choisir sur la roue',
-                    icon: const Icon(Icons.palette_outlined),
-                    onPressed: _pickColor,
-                  ),
-                  IconButton(
-                    tooltip: 'Couleur aléatoire',
-                    icon: const Icon(Icons.shuffle),
-                    onPressed: _randomColor,
-                  ),
-                ],
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _species,
+                decoration: const InputDecoration(
+                  labelText: 'Espèce (optionnel)',
+                  prefixIcon: Icon(Icons.local_florist_outlined),
+                ),
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              const _SectionTitle(
+                icon: Icons.calendar_month_outlined,
+                title: "Fréquence d'arrosage",
+              ),
+              _Box(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Flexible(
+                      child: Text('Tous les', style: TextStyle(fontSize: 16)),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: 'Moins',
+                      onPressed: (days ?? 1) > 1
+                          ? () => _stepInterval(-1)
+                          : null,
+                      icon: const Icon(Icons.remove),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 64,
+                      child: TextFormField(
+                        controller: _interval,
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleMedium,
+                        decoration: InputDecoration(
+                          fillColor: AppColors.mint,
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(3),
+                        ],
+                        onChanged: (_) => setState(() {}),
+                        validator: (_) =>
+                            _intervalDays == null ? 'Min. 1' : null,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: 'Plus',
+                      onPressed: () => _stepInterval(1),
+                      icon: const Icon(Icons.add),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        days == 1 ? 'jour' : 'jours',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const _SectionTitle(
+                icon: Icons.water_drop_outlined,
+                title: 'Dernier arrosage',
+              ),
+              _Box(
+                onTap: _pickDate,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      color: AppColors.forest,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        localizations.formatFullDate(_lastWatered),
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ),
+                    const Icon(Icons.edit_calendar_outlined),
+                  ],
+                ),
+              ),
+              if (days != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.event_outlined,
+                      size: 20,
+                      color: AppColors.forest,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Prochain arrosage'),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.mint,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          localizations.formatFullDate(
+                            DateUtils.addDaysToDate(_lastWatered, days),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.forest,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const _SectionTitle(
+                icon: Icons.palette_outlined,
+                title: 'Couleur dans le calendrier',
+              ),
+              _Box(
+                onTap: _pickColor,
+                padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: _color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Choisir sur la roue',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Couleur aléatoire',
+                      icon: const Icon(Icons.shuffle),
+                      onPressed: _randomColor,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
+              onPressed: _submit,
+              icon: Icon(isNew ? Icons.eco_outlined : Icons.check),
+              label: Text(
+                isNew ? 'Ajouter ma plante' : 'Enregistrer les modifications',
               ),
             ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: _submit,
-            child: const Text('Enregistrer'),
           ),
         ),
       ),
@@ -333,7 +466,64 @@ class _PlantFormPageState extends State<PlantFormPage> {
   }
 }
 
-/// Cadre photo carré : aperçu de la photo, ou invitation à en ajouter une.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.icon, required this.title});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.forest),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: AppColors.forest),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cadre blanc arrondi bordé, comme les champs de saisie.
+class _Box extends StatelessWidget {
+  const _Box({
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFD6D6CF)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Cadre photo carré : la photo ou l'illustration, avec un bouton appareil.
 class _PhotoFrame extends StatelessWidget {
   const _PhotoFrame({required this.image, required this.onTap});
 
@@ -342,51 +532,34 @@ class _PhotoFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final image = this.image;
     return Center(
       child: SizedBox.square(
-        dimension: 240,
+        dimension: 200,
         child: Material(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+          color: AppColors.mint,
+          borderRadius: BorderRadius.circular(28),
           clipBehavior: Clip.antiAlias,
-          child: image == null
-              ? InkWell(
-                  onTap: onTap,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.add_a_photo_outlined,
-                        size: 48,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Ajouter une photo',
-                        style: TextStyle(color: colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                )
-              : Ink.image(
-                  image: image,
-                  fit: BoxFit.cover,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Align(
-                      alignment: Alignment.bottomRight,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: CircleAvatar(
-                          backgroundColor: colors.surface,
-                          child: Icon(Icons.edit, color: colors.onSurface),
-                        ),
-                      ),
+          child: Ink.image(
+            image: image ?? placeholderPlant,
+            fit: BoxFit.cover,
+            child: InkWell(
+              onTap: onTap,
+              child: const Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: AppColors.card,
+                    child: Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppColors.forest,
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
         ),
       ),
     );

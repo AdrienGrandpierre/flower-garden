@@ -59,6 +59,20 @@ class Plant {
     return diff >= 0 && diff % wateringIntervalDays == 0;
   }
 
+  /// Premier jour d'arrosage prévu à partir de [day] (inclus).
+  DateTime nextWateringFrom(DateTime day) {
+    final diff = daysBetween(nextWatering, day);
+    if (diff <= 0) return nextWatering;
+    final periods = (diff + wateringIntervalDays - 1) ~/ wateringIntervalDays;
+    return DateUtils.addDaysToDate(
+      nextWatering,
+      periods * wateringIntervalDays,
+    );
+  }
+
+  bool wasWateredOn(DateTime day) =>
+      wateringHistory.any((d) => DateUtils.isSameDay(d, day));
+
   Plant copyWith({
     String? name,
     String? species,
